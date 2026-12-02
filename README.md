@@ -1,4 +1,4 @@
-# NeuroTCAD
+# AI4TCAD-NeuroTCAD
 
 **Physics-Informed Neural Operator (PI-FNO) Accelerated 2D Semiconductor TCAD & Full-Stack DTCO Framework for GAA Nanosheet MOSFETs**
 
@@ -149,18 +149,6 @@ NeuroTCAD/
 ```
 
 ---
-
-## Citation
-
-If you use **NeuroTCAD** in your research or teaching, please cite:
-
-```bibtex
-@software{neurotcad2026,
-  title  = {NeuroTCAD: Physics-Informed Neural Operator Accelerated 2D Semiconductor TCAD and DTCO Framework},
-  year   = {2026},
-  url    = {https://github.com/ylim33/NeuroTCAD_simulation}
-}
-```
 
 ## License
 
