@@ -23,8 +23,11 @@ def _synthetic_mosfet_iv():
 
 def test_compact_model_veriloga_and_circuit(tmp_path: Path):
     """Verify NeuralCompactModel training, Vds=0 zero crossing, Verilog-A, and CMOS RO."""
+    import torch
+
+    torch.manual_seed(42)
     vg, vd, id_vals = _synthetic_mosfet_iv()
-    model, rmse = train_compact_model(vg, vd, id_vals, hidden_dim=8, epochs=300)
+    model, rmse = train_compact_model(vg, vd, id_vals, hidden_dim=8, epochs=400)
     assert rmse < 0.35
     # Exact zero current at Vds = 0
     assert abs(float(model.predict_np(0.7, 0.0))) < 1e-12

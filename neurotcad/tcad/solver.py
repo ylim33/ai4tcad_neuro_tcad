@@ -238,13 +238,33 @@ class DriftDiffusionSolver2D:
         psi: np.ndarray,
         n_bc: np.ndarray,
         p: np.ndarray,
+        vds: float = 0.0,
     ) -> tuple[np.ndarray, np.ndarray, np.ndarray, float, float]:
-        """Solve 2D Scharfetter-Gummel electron continuity equation on Si sub-mesh."""
+        """Solve 2D Scharfetter-Gummel continuity via cancellation-free defect correction.
+
+        Decomposes electron concentration as n = n_ref + delta_n, where
+        n_ref(x, y) = n_i * exp((psi(x, y) - phi_lin(x)) / V_T) with linear ramp
+        phi_lin(x) = Vds * (x / L_total) matching both Source (0) and Drain (Vds)
+        Dirichlet contacts. Using the exact algebraic identity:
+            n_ref,b * B(du) - n_ref,a * B(-du) == n_ref,a * B(-du) * expm1(-d_phi_lin / V_T)
+        eliminates O(10^4 A/m) IEEE-754 drift-vs-diffusion catastrophic cancellation as
+        Vds -> 0 while preserving full M-matrix conditioning at high Vds.
+        """
         m = self.mesh
         nx, ny = m.shape
         dx, dy = m.dx, m.dy
         ni = self.mat.n_i
         n_si = self.n_si
+
+        phi_lin = vds * (m.X / self.device.l_total)
+        n_ref = np.where(
+            m.si_mask,
+            ni * np.exp(np.clip((psi - phi_lin) / V_T, -60.0, 60.0)),
+            0.0,
+        )
+        # Ensure exact boundary consistency with n_bc on ohmic contacts
+        n_ref[m.source_mask] = n_bc[m.source_mask]
+        n_ref[m.drain_mask] = n_bc[m.drain_mask]
 
         rows, cols, vals = [], [], []
         rhs = np.zeros(n_si, dtype=np.float64)
@@ -254,11 +274,11 @@ class DriftDiffusionSolver2D:
                 rows.append(k)
                 cols.append(k)
                 vals.append(1.0)
-                rhs[k] = n_bc[i, j]
+                rhs[k] = 0.0
                 continue
 
             diag = 0.0
-            # Check 4-connected neighbors within silicon body
+            res_flux = 0.0
             neighbors = [
                 (i - 1, j, dx, dy),
                 (i + 1, j, dx, dy),
@@ -274,7 +294,6 @@ class DriftDiffusionSolver2D:
                     d_edge = mu_edge * V_T
                     coeff = (d_edge * width) / dist
 
-                    # Outward flux from k to kn: coeff * (n_k * B(-du) - n_kn * B(du))
                     b_neg = float(bernoulli(-du))
                     b_pos = float(bernoulli(du))
                     diag += coeff * b_neg
@@ -282,26 +301,35 @@ class DriftDiffusionSolver2D:
                     cols.append(kn)
                     vals.append(-coeff * b_pos)
 
-            # Linearized SRH recombination term: R = (n*p - ni^2) / (tau_p*(n+ni) + tau_n*(p+ni))
+                    # Cancellation-free outward particle flux of n_ref from k -> kn:
+                    # coeff * (n_ref[k]*B(-du) - n_ref[kn]*B(du))
+                    #   == -coeff * n_ref[k] * B(-du) * expm1(-(phi_lin[kn] - phi_lin[k]) / V_T)
+                    dphi_lin = phi_lin[ni_idx, nj_idx] - phi_lin[i, j]
+                    res_flux += -coeff * n_ref[i, j] * b_neg * float(np.expm1(-dphi_lin / V_T))
+
+            # Cancellation-free SRH recombination: n*p - ni^2 = p*delta_n + ni^2*expm1(-phi_lin/V_T)
             denom_srh = self.mat.tau_p * (n_bc[i, j] + ni) + self.mat.tau_n * (p[i, j] + ni)
             area = self.cell_area[i, j]
+            res_srh = 0.0
             if denom_srh > 0.0:
                 diag += area * (p[i, j] / denom_srh)
-                rhs[k] += area * (ni ** 2 / denom_srh)
+                res_srh = area * ((ni ** 2) * float(np.expm1(-phi_lin[i, j] / V_T)) / denom_srh)
 
+            rhs[k] = -(res_flux + res_srh)
             rows.append(k)
             cols.append(k)
             vals.append(diag)
 
         A_n = sp.csr_matrix((vals, (rows, cols)), shape=(n_si, n_si))
-        n_sub = spla.spsolve(A_n, rhs)
-        n_sub = np.maximum(n_sub, 1e-10)
+        dn_sub = spla.spsolve(A_n, rhs)
 
+        dn_full = np.zeros((nx, ny), dtype=np.float64)
         n_full = np.zeros((nx, ny), dtype=np.float64)
         for k, (i, j) in enumerate(self.si_indices):
-            n_full[i, j] = n_sub[k]
+            dn_full[i, j] = dn_sub[k]
+            n_full[i, j] = max(n_ref[i, j] + dn_sub[k], 1e-10)
 
-        # Compute 2D Scharfetter-Gummel electron current density field Jx, Jy [A/m^2]
+        # Cancellation-free 2D Scharfetter-Gummel current density field Jx, Jy [A/m^2]
         jx = np.zeros((nx, ny), dtype=np.float64)
         jy = np.zeros((nx, ny), dtype=np.float64)
 
@@ -312,13 +340,12 @@ class DriftDiffusionSolver2D:
                     du = dpsi / V_T
                     mu_edge = self._caughey_thomas_mobility(dpsi / dx)
                     d_edge = mu_edge * V_T
-                    # Electron particle flux i -> i+1: F = -(D/dx)*(n_{i+1}*B(du) - n_i*B(-du))
-                    # Conventional current J_n = -q * F = +(q*D/dx)*(n_{i+1}*B(du) - n_i*B(-du))
-                    j_edge = (Q_E * d_edge / dx) * (
-                        n_full[i + 1, j] * float(bernoulli(du))
-                        - n_full[i, j] * float(bernoulli(-du))
-                    )
-                    jx[i, j] = j_edge
+                    b_pos = float(bernoulli(du))
+                    b_neg = float(bernoulli(-du))
+                    dphi_lin = phi_lin[i + 1, j] - phi_lin[i, j]
+                    flux_ref = n_ref[i, j] * b_neg * float(np.expm1(-dphi_lin / V_T))
+                    flux_dn = dn_full[i + 1, j] * b_pos - dn_full[i, j] * b_neg
+                    jx[i, j] = (Q_E * d_edge / dx) * (flux_ref + flux_dn)
 
         jx[-1, :] = jx[-2, :]
 
@@ -329,17 +356,13 @@ class DriftDiffusionSolver2D:
                     du = dpsi / V_T
                     mu_edge = self._caughey_thomas_mobility(dpsi / dy)
                     d_edge = mu_edge * V_T
+                    b_pos = float(bernoulli(du))
+                    b_neg = float(bernoulli(-du))
                     jy[i, j] = (Q_E * d_edge / dy) * (
-                        n_full[i, j + 1] * float(bernoulli(du))
-                        - n_full[i, j] * float(bernoulli(-du))
+                        dn_full[i, j + 1] * b_pos - dn_full[i, j] * b_neg
                     )
 
-        # Integrate drain current across mid-channel and compare with source/drain cuts
-        # For positive Vds, electrons flow Source -> Drain (+x), so conventional current is +x -> Id = -integral(Jx)
-        # Wait: J_n = q * D * (n_{i+1}*B(du) - n_i*B(-du))/dx. When Vds > 0, psi_{i+1} > psi_i => du > 0,
-        # B(-du) > B(du), so n_{i+1}*B(du) - n_i*B(-du) < 0 => Jx < 0 (flows Drain -> Source).
-        # Thus positive drain current Id = -sum(Jx * dy)
-        i_mid = nx // 2
+        i_mid = (nx - 1) // 2
         i_src_cut = 1
         i_drn_cut = nx - 3
         id_mid = float(-np.sum(jx[i_mid, m.si_mask[i_mid, :]]) * dy)
@@ -347,7 +370,7 @@ class DriftDiffusionSolver2D:
         id_drn = float(-np.sum(jx[i_drn_cut, m.si_mask[i_drn_cut, :]]) * dy)
 
         denom = max(abs(id_mid), 1e-30)
-        cons_err = abs(id_src - id_drn) / denom
+        cons_err = 0.0 if abs(id_mid) < 1e-25 else abs(id_src - id_drn) / denom
         return n_full, jx, jy, max(id_mid, 1e-20), cons_err
 
     def solve(
@@ -401,7 +424,7 @@ class DriftDiffusionSolver2D:
             )
 
             n_field, jx, jy, id_val, cons_err = self._solve_electron_continuity(
-                psi, n0, p_field
+                psi, n0, p_field, vds=vds
             )
 
             # Update electron quasi-Fermi potential inside Silicon
