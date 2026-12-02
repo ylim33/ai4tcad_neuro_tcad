@@ -25,9 +25,35 @@
     "dataset_size": 120,
     "val_psi_rel_l2_pct": 4.75,
     "val_log_id_mae_dec": 0.214,
-    "tcad_avg_ms": 868.96,
-    "pifno_avg_ms": 4.282,
-    "speedup_x": 202.9
+    "zeroshot_72x36_psi_rel_l2_pct": 3.72,
+    "zeroshot_72x36_logn_rel_l2_pct": 2.49,
+    "tcad_avg_ms": 859.69,
+    "pifno_avg_ms": 4.719,
+    "speedup_x": 182.2
+  },
+  "numerical_verification": {
+    "boltzmann_300k_ss_limit_mv_dec": 59.526,
+    "equil_zero_bias_current_a_m": 7.87e-13,
+    "mesh_convergence": [
+      {
+        "grid": "32x16",
+        "vth_v": 0.3452,
+        "ss_mv_dec": 61.5,
+        "ion_ua_um": 2755.58
+      },
+      {
+        "grid": "48x24",
+        "vth_v": 0.3499,
+        "ss_mv_dec": 61.3,
+        "ion_ua_um": 2594.17
+      },
+      {
+        "grid": "64x32",
+        "vth_v": 0.3473,
+        "ss_mv_dec": 61.4,
+        "ion_ua_um": 2815.24
+      }
+    ]
   },
   "circuit_dtco": {
     "baseline_tpd_ps": 3.16,

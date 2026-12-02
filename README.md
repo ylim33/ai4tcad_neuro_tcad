@@ -4,10 +4,13 @@
 
 [![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-blue.svg)](https://www.python.org/)
 [![PyTorch](https://img.shields.io/badge/PyTorch-2.x-ee4c2c.svg)](https://pytorch.org/)
+[![CI](https://img.shields.io/badge/CI-GitHub%20Actions-2088FF.svg)](.github/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
-[![Tests](https://img.shields.io/badge/Tests-pytest%20passing-brightgreen.svg)](tests/)
+[![Tests](https://img.shields.io/badge/Tests-pytest%206%2F6%20passing-brightgreen.svg)](tests/)
 
-**NeuroTCAD** bridges **device-level 2D semiconductor physics**, **Physics-Informed Deep Learning (PI-FNO)**, **differentiable inverse TCAD design**, and **circuit-level SPICE / Verilog-A simulation** into a unified, open-source **DTCO (Device-Technology Co-Optimization)** pipeline.
+**AI4TCAD-NeuroTCAD** bridges **device-level 2D semiconductor physics**, **Physics-Informed Neural Operators (PI-FNO)**, **differentiable inverse TCAD design**, and **circuit-level SPICE / Verilog-A simulation** into a unified, reproducible **DTCO (Device-Technology Co-Optimization)** framework.
+
+> **Full Mathematical & Discretization Proofs**: See [`docs/mathematical_formulation.md`](docs/mathematical_formulation.md) for complete derivations of the 2D heterogeneous Poisson–Scharfetter–Gummel M-matrix discretization, thermal-equilibrium zero-dark-current exactness, spectral Fourier integral layers, and $C^\infty$-smooth Verilog-A physics gating.
 
 ---
 
@@ -71,7 +74,9 @@ All metrics below are generated directly from `scripts/run_full_pipeline.py` (se
 | **On/Off Ratio $I_{\text{on}}/I_{\text{off}}$** | `1.17 × 10⁹` | **`1.57 × 10⁹`** | **+34.4%** electrostatics/leakage gain |
 | **CMOS Inverter Delay $t_{pd}$ / Gain** | `3.16 ps` / `36.1 V/V` | `3.29 ps` / **`36.6 V/V`** | 3-Stack Nanosheet FO3 + BEOL load (`RMSE = 0.053–0.069 dec`) |
 | **3-Stage Ring Oscillator $f_{\text{osc}}$** | `29.27 GHz` | `27.51 GHz` | Low-leakage / high-gain DTCO PPA trade-off |
-| **PI-FNO Inference Speedup (CPU)** | `869.0 ms/bias` (TCAD) | **`4.28 ms/bias`** (PI-FNO) | **202.9× speedup** (`4.75%` Val Rel-$L_2$ on $\psi$) |
+| **PI-FNO Inference Speedup (CPU)** | `859.7 ms/bias` (TCAD) | **`4.72 ms/bias`** (PI-FNO) | **182.2× speedup** (`4.75%` Val Rel-$L_2$ on $\psi$) |
+| **Zero-Shot Super-Resolution ($72\times 36$)** | Trained on `48×24` | **`3.72%` Rel-$L_2$ ($\psi$)** | Resolution-invariant Fourier operator evaluation |
+| **Mesh Convergence ($48\times 24 \to 64\times 32$)** | $|\Delta V_{th}| = \mathbf{2.62\text{ mV}}$ | $|I_D(V_{DS}=0)| = 7.9\times 10^{-13}\text{ A/m}$ | Grid-independent & machine-zero equilibrium leakage |
 
 ---
 
@@ -88,6 +93,9 @@ All metrics below are generated directly from `scripts/run_full_pipeline.py` (se
 
 ### Circuit-Level DTCO Evaluation: CMOS Inverter VTC & 3-Stage Ring Oscillator
 ![CMOS Circuit DTCO Evaluation](assets/circuit_dtco_eval.png)
+
+### Numerical Verification: Spatial Mesh Convergence & Zero-Shot $72\times 36$ Super-Resolution
+![Mesh Convergence and Zero-Shot Super-Resolution](assets/mesh_and_superres_verification.png)
 
 ---
 

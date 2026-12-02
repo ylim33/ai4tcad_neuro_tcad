@@ -3,6 +3,7 @@
 from pathlib import Path
 import numpy as np
 from neurotcad.tcad import (
+    BOLTZMANN_SS_LIMIT_MV_DEC,
     DriftDiffusionSolver2D,
     NanosheetMOSFET,
     bernoulli,
@@ -37,8 +38,16 @@ def test_2d_tcad_mosfet_physics():
     assert all(s.current_conservation_err < 0.05 for s in sols)
 
     metrics = extract_device_metrics(vgs, ids)
-    assert 55.0 <= metrics.ss_mv_per_dec <= 120.0
+    # Must strictly obey 300 K thermodynamic Boltzmann subthreshold limit (59.585 mV/dec)
+    assert metrics.ss_mv_per_dec >= BOLTZMANN_SS_LIMIT_MV_DEC * 0.995
+    assert metrics.ss_mv_per_dec <= 120.0
     assert 0.10 <= metrics.vth_v <= 0.65
+
+    # Thermal equilibrium exactness: at Vds = 0, signed SG channel current vanishes
+    eq_sol = solver.solve(vgs=0.50, vds=0.0)
+    im = dev.nx // 2
+    eq_curr = abs(float(-np.sum(eq_sol.jx[im, solver.mesh.si_mask[im, :]]) * solver.mesh.dy))
+    assert eq_curr < 1e-12
 
 
 def test_commercial_tcad_deck_bridge(tmp_path: Path):

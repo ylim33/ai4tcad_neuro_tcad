@@ -18,6 +18,13 @@ def test_pifno_forward_and_pde_loss():
     assert log_n_pred.shape == (2, 1, 32, 16)
     assert log_id_pred.shape == (2, 1)
 
+    # Resolution invariance: evaluate the exact same spectral weights on a finer 48x24 mesh
+    x_fine = torch.randn(1, 7, 48, 24)
+    psi_f, log_n_f, log_id_f = model(x_fine)
+    assert psi_f.shape == (1, 1, 48, 24)
+    assert log_n_f.shape == (1, 1, 48, 24)
+    assert log_id_f.shape == (1, 1)
+
     pde_loss_fn = PoissonPDELoss()
     eps_rel = torch.full((2, 1, 32, 16), 11.7)
     si_mask = torch.ones((2, 1, 32, 16))

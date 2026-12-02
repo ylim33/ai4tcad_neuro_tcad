@@ -19,11 +19,14 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
 from neurotcad.tcad import (
+    BOLTZMANN_SS_LIMIT_MV_DEC,
     DriftDiffusionSolver2D,
     NanosheetMOSFET,
+    evaluate_zeroshot_superresolution,
     export_sentaurus_sde_deck,
     export_silvaco_atlas_deck,
     extract_device_metrics,
+    run_mesh_convergence_study,
 )
 from neurotcad.ai import (
     DifferentiableInverseDesigner,
@@ -38,17 +41,26 @@ from neurotcad.circuit import (
     train_compact_model,
 )
 
-# Publication-grade plotting style
+# IEEE Transactions publication typography
 plt.rcParams.update(
     {
-        "font.family": "DejaVu Sans",
+        "font.family": "serif",
+        "font.serif": ["STIXGeneral", "DejaVu Serif", "Times New Roman"],
+        "mathtext.fontset": "stix",
         "font.size": 10,
-        "axes.titlesize": 11,
+        "axes.titlesize": 10.5,
         "axes.titleweight": "bold",
         "axes.labelsize": 10,
+        "axes.linewidth": 0.9,
+        "xtick.direction": "in",
+        "ytick.direction": "in",
+        "xtick.top": True,
+        "ytick.right": True,
         "axes.grid": True,
-        "grid.alpha": 0.28,
-        "legend.framealpha": 0.92,
+        "grid.alpha": 0.24,
+        "grid.linestyle": "--",
+        "legend.framealpha": 0.94,
+        "legend.edgecolor": "#cccccc",
         "figure.dpi": 150,
     }
 )
@@ -162,6 +174,21 @@ def main() -> None:
     print(
         f"  TCAD avg: {avg_tcad_ms:.1f} ms/bias | PI-FNO avg: {avg_fno_ms:.2f} ms/bias | "
         f"Speedup: {speedup:.1f}x"
+    )
+
+    # Numerical Verification: Spatial Mesh Convergence + Zero-Shot 72x36 Super-Resolution
+    print("  Running spatial mesh convergence (32x16 -> 48x24 -> 64x32) & 72x36 zero-shot super-res...")
+    mesh_conv = run_mesh_convergence_study(
+        lg_nm=base_dev.lg_nm, tsi_nm=base_dev.tsi_nm, tox_nm=base_dev.tox_nm
+    )
+    superres_stats = evaluate_zeroshot_superresolution(
+        pifno, lg_nm=base_dev.lg_nm, tsi_nm=base_dev.tsi_nm, tox_nm=base_dev.tox_nm
+    )
+    vth_drift_mv = abs(mesh_conv[-1].vth_v - mesh_conv[-2].vth_v) * 1e3
+    print(
+        f"  Mesh Convergence (48x24 vs 64x32): |dVth| = {vth_drift_mv:.2f} mV | "
+        f"Equil |Id(Vds=0)| = {mesh_conv[1].equil_leakage_a_m:.2e} A/m\n"
+        f"  Zero-Shot 72x36 Super-Resolution : psi Rel-L2 = {superres_stats['zeroshot_psi_rel_l2_pct']:.2f}%"
     )
 
     # ------------------------------------------------------------------
@@ -294,9 +321,24 @@ def main() -> None:
             "dataset_size": len(dataset),
             "val_psi_rel_l2_pct": round(final_psi_l2 * 100.0, 2),
             "val_log_id_mae_dec": round(final_id_mae, 3),
+            "zeroshot_72x36_psi_rel_l2_pct": superres_stats["zeroshot_psi_rel_l2_pct"],
+            "zeroshot_72x36_logn_rel_l2_pct": superres_stats["zeroshot_logn_rel_l2_pct"],
             "tcad_avg_ms": round(avg_tcad_ms, 2),
             "pifno_avg_ms": round(avg_fno_ms, 3),
             "speedup_x": round(speedup, 1),
+        },
+        "numerical_verification": {
+            "boltzmann_300k_ss_limit_mv_dec": round(BOLTZMANN_SS_LIMIT_MV_DEC, 3),
+            "equil_zero_bias_current_a_m": float(f"{mesh_conv[1].equil_leakage_a_m:.2e}"),
+            "mesh_convergence": [
+                {
+                    "grid": f"{pt.nx}x{pt.ny}",
+                    "vth_v": round(pt.vth_v, 4),
+                    "ss_mv_dec": round(pt.ss_mv_dec, 2),
+                    "ion_ua_um": round(pt.ion_ua_um, 2),
+                }
+                for pt in mesh_conv
+            ],
         },
         "circuit_dtco": {
             "baseline_tpd_ps": round(base_inv.tpd_ps, 2),
@@ -437,6 +479,55 @@ def main() -> None:
     axes[1].legend(loc="upper right", fontsize=8.5)
 
     fig.savefig(assets_dir / "circuit_dtco_eval.png", dpi=300)
+    plt.close(fig)
+
+    # Figure 5: Spatial Mesh Convergence & Zero-Shot 72x36 Super-Resolution Verification
+    fig, axes = plt.subplots(1, 2, figsize=(12.0, 4.4), constrained_layout=True)
+    grid_labels = [f"{p.nx}$\\times${p.ny}" for p in mesh_conv]
+    vth_vals = [p.vth_v * 1e3 for p in mesh_conv]
+    ss_vals = [p.ss_mv_dec for p in mesh_conv]
+
+    ax_m1 = axes[0]
+    ax_m1.plot(grid_labels, vth_vals, "o-", color="#1f77b4", lw=2.1, ms=6, label="$V_{th}$ [mV]")
+    ax_m1.set_xlabel("2D Finite-Volume Mesh Resolution ($N_x \\times N_y$)")
+    ax_m1.set_ylabel("Threshold Voltage $V_{th}$ [mV]", color="#1f77b4")
+    ax_m1.set_ylim(min(vth_vals) - 15, max(vth_vals) + 15)
+    ax_m1.set_title("(a) Spatial Discretization Convergence")
+
+    ax_m2 = ax_m1.twinx()
+    ax_m2.plot(grid_labels, ss_vals, "s--", color="#d62728", lw=2.0, ms=6, label="$SS$ [mV/dec]")
+    ax_m2.axhline(BOLTZMANN_SS_LIMIT_MV_DEC, color="#2ca02c", ls=":", lw=1.5, label="300 K Boltzmann Limit (59.6)")
+    ax_m2.set_ylabel("Subthreshold Swing $SS$ [mV/dec]", color="#d62728")
+    ax_m2.set_ylim(58.5, max(ss_vals) + 3.0)
+    ax_m2.grid(False)
+    lines1, labels1 = ax_m1.get_legend_handles_labels()
+    lines2, labels2 = ax_m2.get_legend_handles_labels()
+    ax_m1.legend(lines1 + lines2, labels1 + labels2, loc="upper right", fontsize=8.5)
+
+    # Panel (b): Zero-shot 72x36 fine-mesh mid-channel potential profile vs TCAD
+    fine_dev = NanosheetMOSFET(lg_nm=base_dev.lg_nm, tsi_nm=base_dev.tsi_nm, tox_nm=base_dev.tox_nm, nx=72, ny=36)
+    fine_solver = DriftDiffusionSolver2D(fine_dev)
+    fine_gt = fine_solver.solve(vgs=0.80, vds=0.70)
+    with torch.no_grad():
+        xf = torch.from_numpy(build_input_tensor(fine_solver.mesh, 0.80, 0.70)[None, ...])
+        psi_f_pred, _, _ = pifno(xf)
+    psi_f_np = psi_f_pred[0, 0].numpy()
+
+    x_fine_nm = fine_solver.mesh.x * 1e9
+    j_center = fine_dev.ny // 2
+    j_iface = int(np.where(fine_solver.mesh.si_mask[0])[0][0])
+    axes[1].plot(x_fine_nm, fine_gt.psi[:, j_center], "k-", lw=2.2, label="72$\\times$36 Fine TCAD (Channel Center)")
+    axes[1].plot(x_fine_nm, psi_f_np[:, j_center], "--", color="#d62728", lw=2.1, label="Zero-Shot PI-FNO (Trained on 48$\\times$24)")
+    axes[1].plot(x_fine_nm, fine_gt.psi[:, j_iface], "b-", lw=1.7, alpha=0.75, label="72$\\times$36 Fine TCAD (Si/HfO$_2$ Interface)")
+    axes[1].plot(x_fine_nm, psi_f_np[:, j_iface], ":", color="#ff7f0e", lw=2.1, label="Zero-Shot PI-FNO (Si/HfO$_2$ Interface)")
+    axes[1].set_title(
+        f"(b) Zero-Shot Super-Resolution ($48\\times24 \\rightarrow 72\\times36$, Rel-$L_2$={superres_stats['zeroshot_psi_rel_l2_pct']:.2f}%)"
+    )
+    axes[1].set_xlabel("Lateral Position $x$ [nm]")
+    axes[1].set_ylabel("Electrostatic Potential $\\psi(x)$ [V]")
+    axes[1].legend(fontsize=8.2, loc="lower right")
+
+    fig.savefig(assets_dir / "mesh_and_superres_verification.png", dpi=300)
     plt.close(fig)
 
     print("\nPipeline complete! All outputs and figures saved successfully.")
