@@ -1,0 +1,41 @@
+{
+  "baseline_device": {
+    "lg_nm": 24.0,
+    "tsi_nm": 7.0,
+    "tox_nm": 2.2,
+    "vth_v": 0.3497,
+    "ss_mv_dec": 61.28,
+    "dibl_mv_v": 20.55,
+    "ion_ua_um": 2593.67,
+    "ioff_ua_um": 2.222e-06,
+    "ion_ioff_ratio": 1167000000.0
+  },
+  "optimized_device": {
+    "lg_nm": 26.11,
+    "tsi_nm": 6.71,
+    "tox_nm": 2.39,
+    "vth_v": 0.3562,
+    "ss_mv_dec": 60.96,
+    "dibl_mv_v": 17.87,
+    "ion_ua_um": 2501.08,
+    "ioff_ua_um": 1.596e-06,
+    "ion_ioff_ratio": 1568000000.0
+  },
+  "pifno_benchmark": {
+    "dataset_size": 120,
+    "val_psi_rel_l2_pct": 4.75,
+    "val_log_id_mae_dec": 0.214,
+    "tcad_avg_ms": 868.96,
+    "pifno_avg_ms": 4.282,
+    "speedup_x": 202.9
+  },
+  "circuit_dtco": {
+    "baseline_tpd_ps": 3.16,
+    "optimized_tpd_ps": 3.29,
+    "baseline_ro_freq_ghz": 29.27,
+    "optimized_ro_freq_ghz": 27.51,
+    "ro_freq_improvement_pct": -5.99,
+    "baseline_nm_min_v": 0.34,
+    "optimized_nm_min_v": 0.342
+  }
+}

@@ -1,0 +1,38 @@
+[build-system]
+requires = ["setuptools>=68.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "neurotcad"
+version = "0.1.0"
+description = "Physics-Informed Neural Operator (PI-FNO) Accelerated 2D Semiconductor TCAD & DTCO Framework for GAA Nanosheet MOSFETs"
+readme = "README.md"
+license = {text = "MIT"}
+requires-python = ">=3.10"
+authors = [
+    {name = "NeuroTCAD Contributors"}
+]
+keywords = [
+    "TCAD",
+    "semiconductor",
+    "MOSFET",
+    "GAA",
+    "Scharfetter-Gummel",
+    "Physics-Informed Neural Operator",
+    "FNO",
+    "DTCO",
+    "Verilog-A",
+    "SPICE",
+]
+dependencies = [
+    "numpy>=1.24",
+    "scipy>=1.11",
+    "torch>=2.1",
+    "matplotlib>=3.8",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=7.4"]
+
+[tool.setuptools.packages.find]
+include = ["neurotcad*"]
