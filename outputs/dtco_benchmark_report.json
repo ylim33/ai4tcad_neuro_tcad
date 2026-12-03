@@ -63,5 +63,33 @@
     "ro_freq_improvement_pct": -5.99,
     "baseline_nm_min_v": 0.34,
     "optimized_nm_min_v": 0.342
+  },
+  "hardcore_sg_and_variability": {
+    "soft_pino_current_nonconservation_cv_pct": 218.53,
+    "sg_conserved_pino_nonconservation_cv_pct": 0.0,
+    "monte_carlo_300_rdf_wfv_ler": {
+      "n_devices": 300,
+      "vth_mean_mv": 298.95,
+      "vth_std_mv": 16.35,
+      "log_ioff_mean": -5.02,
+      "log_ioff_std_dec": 0.221,
+      "ion_mean_ua_um": 3242.3,
+      "ion_cv_pct": 4.54,
+      "fno_ensemble_time_s": 5.414,
+      "est_tcad_ensemble_time_s": 2322.0
+    },
+    "pelgrom_avt_mv_um": 0.342,
+    "pelgrom_lg_nm": [
+      16.0,
+      20.0,
+      25.0,
+      30.0
+    ],
+    "pelgrom_sigma_vth_mv": [
+      16.74,
+      15.8,
+      14.03,
+      12.05
+    ]
   }
 }

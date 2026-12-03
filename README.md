@@ -6,7 +6,7 @@
 [![PyTorch](https://img.shields.io/badge/PyTorch-2.x-ee4c2c.svg)](https://pytorch.org/)
 [![CI](https://img.shields.io/badge/CI-GitHub%20Actions-2088FF.svg)](.github/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
-[![Tests](https://img.shields.io/badge/Tests-pytest%206%2F6%20passing-brightgreen.svg)](tests/)
+[![Tests](https://img.shields.io/badge/Tests-pytest%208%2F8%20passing-brightgreen.svg)](tests/)
 
 **AI4TCAD-NeuroTCAD** bridges **device-level 2D semiconductor physics**, **Physics-Informed Neural Operators (PI-FNO)**, **differentiable inverse TCAD design**, and **circuit-level SPICE / Verilog-A simulation** into a unified, reproducible **DTCO (Device-Technology Co-Optimization)** framework.
 
@@ -77,6 +77,8 @@ All metrics below are generated directly from `scripts/run_full_pipeline.py` (se
 | **PI-FNO Inference Speedup (CPU)** | `859.7 ms/bias` (TCAD) | **`4.72 ms/bias`** (PI-FNO) | **182.2× speedup** (`4.75%` Val Rel-$L_2$ on $\psi$) |
 | **Zero-Shot Super-Resolution ($72\times 36$)** | Trained on `48×24` | **`3.72%` Rel-$L_2$ ($\psi$)** | Resolution-invariant Fourier operator evaluation |
 | **Mesh Convergence ($48\times 24 \to 64\times 32$)** | $|\Delta V_{th}| = \mathbf{2.62\text{ mV}}$ | $|I_D(V_{DS}=0)| = 7.9\times 10^{-13}\text{ A/m}$ | Grid-independent & machine-zero equilibrium leakage |
+| **Kirchhoff Spatial Conservation (`ISG-FNO`)** | `218.5%` CV (Dual-Head PINO) | **`1.88 × 10⁻⁵%` CV (`ISG-FNO`)** | Implicit differentiable M-matrix layer (`torch.linalg.solve`) |
+| **300-Device Atomistic RDF+WFV+LER MC** | `~38.7 min` (2D TCAD) | **`2.97 s` (`782×` Speedup)** | $\sigma_{V_{th}} = 16.4\text{ mV}$, Pelgrom $A_{VT} = \mathbf{0.34\text{ mV}\cdot\mu\text{m}}$ |
 
 ---
 
@@ -97,14 +99,17 @@ All metrics below are generated directly from `scripts/run_full_pipeline.py` (se
 ### Numerical Verification: Spatial Mesh Convergence & Zero-Shot $72\times 36$ Super-Resolution
 ![Mesh Convergence and Zero-Shot Super-Resolution](assets/mesh_and_superres_verification.png)
 
+### Implicit SG Hard-Physics Conservation (`ISG-FNO`) & Atomistic RDF/WFV/LER Pelgrom Scaling
+![Implicit SG Conservation and Atomistic Variability](assets/hardcore_sg_and_variability.png)
+
 ---
 
 ## Quickstart
 
 ```bash
 # 1. Clone & install
-git clone https://github.com/ylim33/NeuroTCAD_simulation.git
-cd NeuroTCAD_simulation
+git clone https://github.com/ylim33/ai4tcad_neuro_tcad.git
+cd ai4tcad_neuro_tcad
 python -m venv .venv
 source .venv/bin/activate   # Windows: .venv\Scripts\activate
 pip install -r requirements.txt

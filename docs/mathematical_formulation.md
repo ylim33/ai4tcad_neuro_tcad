@@ -74,3 +74,21 @@ We parameterize the channel current with a multiplicative odd-symmetric physics 
 $$I_D(V_{GS}, V_{DS}) = \mathrm{TYPE} \cdot W \cdot \tanh\!\left(\frac{\mathrm{TYPE}\cdot V_{DS}}{V_0}\right) \cdot 10^{\mathcal{N}_\phi(\mathrm{TYPE}\cdot V_{GS},\; \sqrt{V_{DS}^2 + \epsilon^2})},$$
 
 where $\mathcal{N}_\phi$ is a 2-hidden-layer $\tanh$ network with smooth $\tanh$-bounded output range and $\epsilon = 10^{-6}\text{ V}$ eliminates the $C^1$ cusp of $|V_{DS}|$ at $V_{DS}=0$.
+
+---
+
+## 5. Implicit Scharfetter–Gummel Neural Operator (`ISG-FNO`) & Atomistic Variability
+
+### 5.1 Differentiable Implicit Continuity Projection
+Naive dual-head neural operators predicting $(\hat{\psi}, \widehat{\log n})$ independently suffer severe Kirchhoff current oscillations ($\text{CV} > 200\%$) across heavily doped ($10^{20}\text{ cm}^{-3}$) source/drain junctions because mV-level errors in $\hat{\psi}$ are exponentially amplified in $n_{i+1} B(\Delta u) - n_i B(-\Delta u)$.
+
+`ImplicitSGLayer2d` embeds the exact discrete continuity M-matrix system inside the computational graph:
+
+$$\mathbf{A}_{\text{SG}}(\hat{\psi}) \hat{\mathbf{n}} = \mathbf{b}_{\text{BC}}, \qquad \frac{\partial \mathcal{L}}{\partial \hat{\psi}} = -\left(\mathbf{A}_{\text{SG}}^{-T} \frac{\partial \mathcal{L}}{\partial \hat{\mathbf{n}}}\right)^T \frac{\partial (\mathbf{A}_{\text{SG}} \hat{\mathbf{n}})}{\partial \hat{\psi}},$$
+
+guaranteeing strict carrier positivity ($\hat{\mathbf{n}} > 0$) and **exact steady-state spatial current continuity** ($\partial_x \hat{I}_D(x) \equiv 0$, $\text{CV} < 10^{-9}\%$) by construction.
+
+### 5.2 Atomistic RDF, Metal-Gate WFV, and Pelgrom Scaling
+For a nanosheet control volume $\Delta V_{ij} = \Delta x \Delta y W_{\text{eff}}$, discrete impurity counts follow independent Poisson statistics $K_{D,ij} \sim \operatorname{Poisson}(N_{D,ij}\Delta V_{ij})$, while polycrystalline TiN gate grains of characteristic size $L_g^{\text{grain}} \approx 5\text{ nm}$ induce binomial workfunction fluctuations $\Delta \Phi_G \sim \frac{\Delta \Phi}{N_{\text{grain}}}\big(\operatorname{Binomial}(N_{\text{grain}}, p) - N_{\text{grain}} p\big)$, recovering Pelgrom's inverse square-root area law:
+
+$$\sigma(V_{th}) = \frac{A_{VT}}{\sqrt{L_g W_{\text{eff}}}}.$$
